@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Enhancer & Ghost Tracer Core</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --neon-cyan: #0ff;
+            --neon-purple: #b026ff;
+            --neon-green: #0f0;
+            --dark-bg: #030712;
+            --glass-bg: rgba(17, 24, 39, 0.7);
+            --glass-border: rgba(0, 255, 255, 0.2);
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: #e5e7eb;
+            font-family: 'JetBrains Mono', 'Courier New', Courier, monospace;
+            margin: 0;
+            overflow-x: hidden;
+            background-image: radial-gradient(circle at 50% 0%, #111827 0%, #030712 70%);
+        }
+
+        /* Responsive Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(0, 255, 255, 0.3); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--neon-cyan); }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .terminal-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 0.75rem;
+            font-size: 0.75rem;
+            line-height: 1.5;
+        }
+
+        .log-entry { margin-bottom: 2px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 2px; word-wrap: break-word; }
+        .text-glow-cyan { text-shadow: 0 0 8px rgba(0, 255, 255, 0.6); color: var(--neon-cyan); }
+        .text-glow-purple { text-shadow: 0 0 8px rgba(176, 38, 255, 0.6); color: var(--neon-purple); }
+        .text-glow-green { text-shadow: 0 0 8px rgba(0, 255, 0, 0.6); color: var(--neon-green); }
+
+        .pulse-fast { animation: pulse-fast-anim 1s infinite; }
+        @keyframes pulse-fast-anim { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+        .matrix-cell {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 100%; aspect-ratio: 1/1;
+            border: 1px solid rgba(255,255,255,0.1);
+            font-size: 0.65rem; border-radius: 0.25rem;
+            transition: all 0.3s ease;
+        }
+        .matrix-cell.true { background: rgba(0, 255, 255, 0.2); color: #fff; border-color: var(--neon-cyan); box-shadow: 0 0 10px rgba(0,255,255,0.2); }
+        .matrix-cell.false { background: rgba(255, 0, 0, 0.1); color: #888; border-color: rgba(255,0,0,0.5); }
+
+        .btn-cyber {
+            background: rgba(0, 255, 255, 0.05);
+            border: 1px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            padding: 0.5rem 1rem;
+            border-radius: 0.25rem;
+            text-transform: uppercase;
+            font-weight: bold;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .btn-cyber:hover {
+            background: var(--neon-cyan); color: #000;
+            box-shadow: 0 0 15px var(--neon-cyan);
+        }
+
+        .input-cyber {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            color: var(--neon-cyan);
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            outline: none;
+            width: 100%;
+            transition: all 0.3s;
+        }
+        .input-cyber:focus { border-color: var(--neon-cyan); box-shadow: 0 0 10px rgba(0, 255, 255, 0.2); }
+
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        .algo-route-box {
+            background: rgba(176, 38, 255, 0.05);
+            border-left: 2px solid var(--neon-purple);
+            padding: 0.5rem;
+            margin-bottom: 0.5rem;
+            border-radius: 0 0.25rem 0.25rem 0;
+        }
+    </style>
+</head>
+<body class="p-2 md:p-4 min-h-screen flex flex-col">
+
+    <!-- Responsive Header -->
+    <header class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-4 pb-4 border-b border-gray-800">
+        <div class="flex items-center gap-4 w-full lg:w-auto">
+            <div class="relative">
+                <i class="fas fa-network-wired text-3xl text-glow-cyan pulse-fast"></i>
+                <div class="absolute -top-1 -right-1 w-2 h-2 bg-green-500 rounded-full pulse-fast shadow-[0_0_8px_#0f0]"></div>
+            </div>
+            <div>
+                <h1 class="text-xl md:text-2xl font-bold tracking-widest text-glow-cyan">NEURAL ENHANCER CORE</h1>
+                <p class="text-[10px] md:text-xs text-gray-400">GHOST TRACER | PORT 8080 CONNECTED | THREADS: <span class="text-glow-green">ACTIVE</span></p>
+            </div>
+        </div>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-1/3">
+            <input type="password" id="api-key" class="input-cyber text-xs flex-grow" placeholder="GEMINI API KEY (OPTIONAL)">
+            <button onclick="requestAIAnalysis()" class="btn-cyber whitespace-nowrap"><i class="fas fa-satellite-dish"></i> INITIATE AI</button>
+        </div>
+    </header>
+
+    <!-- Main Responsive Grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-grow h-full">
+        
+        <!-- Column 1: Ghost Tracer & Network -->
+        <div class="col-span-1 lg:col-span-4 flex flex-col gap-4 h-[600px] lg:h-auto">
+            
+            <!-- Ghost IP Routing Panel (Upgraded with Net Algo) -->
+            <div class="glass-panel flex-grow h-1/2 lg:h-auto">
+                <div class="bg-gray-900 bg-opacity-80 p-2 md:p-3 flex justify-between items-center border-b border-gray-800">
+                    <span class="text-xs font-bold text-glow-purple"><i class="fas fa-project-diagram"></i> NET ALGO: GHOST ROUTING</span>
+                    <i class="fas fa-radar text-[10px] text-purple-400 fa-spin"></i>
+                </div>
+                <div class="terminal-container" id="ghost-terminal"></div>
+            </div>
+
+            <!-- Global Hardware / Software I/O -->
+            <div class="glass-panel flex-grow h-1/2 lg:h-auto">
+                <div class="bg-gray-900 bg-opacity-80 p-2 md:p-3 flex justify-between items-center border-b border-gray-800">
+                    <span class="text-xs font-bold text-glow-cyan"><i class="fas fa-exchange-alt"></i> HARDWARE/SOFTWARE I/O</span>
+                    <span class="text-[10px] text-gray-400" id="io-count">0 NODES</span>
+                </div>
+                <div class="terminal-container" id="io-terminal"></div>
+            </div>
+        </div>
+
+        <!-- Column 2: Predictive Modeling & Neural Logic -->
+        <div class="col-span-1 lg:col-span-5 flex flex-col gap-4 h-[700px] lg:h-auto">
+            
+            <!-- Predictive Performance Canvas -->
+            <div class="glass-panel h-64 md:h-1/2 lg:h-2/5 flex flex-col relative">
+                <div class="bg-gray-900 bg-opacity-80 p-2 md:p-3 border-b border-gray-800 absolute top-0 w-full z-10 flex justify-between">
+                    <span class="text-xs font-bold text-glow-cyan"><i class="fas fa-chart-line"></i> PREDICTIVE ALGO FORECAST</span>
+                    <span class="text-[10px] text-gray-400">REAL-TIME OPS PROJECTION</span>
+                </div>
+                <div class="flex-grow w-full h-full relative pt-10" id="canvas-wrapper">
+                    <canvas id="predictive-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- Neural Boolean Logic Visualizer -->
+            <div class="glass-panel flex-grow h-auto lg:h-3/5">
+                <div class="bg-gray-900 bg-opacity-80 p-2 md:p-3 border-b border-gray-800">
+                    <span class="text-xs font-bold text-glow-green"><i class="fas fa-brain"></i> NEURAL LOGIC ALIGNMENT [F(F) = T]</span>
+                </div>
+                <div class="p-2 md:p-4 flex-grow flex flex-col items-center justify-center relative">
+                    <div id="matrix-container" class="grid grid-cols-8 sm:grid-cols-10 gap-1 w-full max-w-sm mb-4">
+                        <!-- Matrix injected by JS -->
+                    </div>
+                    <div class="w-full bg-gray-950 border border-gray-800 rounded p-2 text-center text-xs md:text-sm">
+                        <span class="text-gray-500">NEGATION BALANCE:</span> <br>
+                        <span id="logic-equation" class="font-bold text-white tracking-widest">AWAITING CYCLE</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Column 3: Metrics, Cryptography, and Export -->
+        <div class="col-span-1 lg:col-span-3 flex flex-col gap-4 h-[800px] lg:h-auto">
+            
+            <!-- Network Metrics & Speed -->
+            <div class="glass-panel p-3 md:p-4 grid grid-cols-2 gap-3 flex-shrink-0">
+                <div class="border border-gray-800 rounded p-2 bg-gray-900 bg-opacity-50 text-center">
+                    <div class="text-[10px] text-gray-500 mb-1">TOTAL OPS</div>
+                    <div class="text-lg md:text-xl font-bold text-glow-cyan" id="metric-ops">0</div>
+                </div>
+                <div class="border border-gray-800 rounded p-2 bg-gray-900 bg-opacity-50 text-center">
+                    <div class="text-[10px] text-gray-500 mb-1">ALGO LATENCY</div>
+                    <div class="text-lg md:text-xl font-bold text-glow-green" id="metric-ping">-- ms</div>
+                </div>
+                <div class="col-span-2 border border-gray-800 rounded p-2 bg-gray-900 bg-opacity-50">
+                    <div class="flex justify-between items-center mb-1">
+                        <div class="text-[10px] text-gray-500">BANDWIDTH CAPACITY</div>
+                        <span class="text-xs font-bold text-glow-cyan" id="metric-speed">-- Mbps</span>
+                    </div>
+                    <div class="w-full bg-gray-950 h-1 mt-1 rounded overflow-hidden">
+                        <div id="speed-bar" class="h-full bg-cyan-400 w-0 transition-all duration-1000"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cryptographic Handshake -->
+            <div class="glass-panel h-40 md:h-48 flex flex-col flex-shrink-0">
+                <div class="bg-gray-900 bg-opacity-80 p-2 md:p-3 flex justify-between items-center border-b border-gray-800">
+                    <span class="text-xs font-bold text-glow-cyan"><i class="fas fa-fingerprint"></i> CRYPTO AUTHORIZATION</span>
+                </div>
+                <div class="terminal-container text-[9px] md:text-[10px] text-yellow-100 opacity-80" id="crypto-terminal"></div>
+            </div>
+
+            <!-- AI Response Box -->
+            <div class="glass-panel flex-grow h-48 lg:h-auto">
+                <div class="bg-gray-900 bg-opacity-80 p-2 border-b border-gray-800">
+                    <span class="text-xs font-bold text-glow-cyan"><i class="fas fa-robot"></i> AI ENHANCEMENT FEED</span>
+                </div>
+                <div class="terminal-container bg-black bg-opacity-40" id="ai-response-container">
+                    <div id="ai-response" class="text-gray-300">Awaiting Neural Link... Enter API to analyze patterns.</div>
+                </div>
+            </div>
+
+            <!-- Hidden File Exports -->
+            <div class="glass-panel p-2 md:p-3 flex-shrink-0 grid grid-cols-2 gap-2">
+                <button onclick="exportData('mccos')" class="btn-cyber col-span-2"><i class="fas fa-file-signature"></i> SAVE .MCCOS HIDDEN</button>
+                <button onclick="exportData('csv')" class="btn-cyber text-[10px]"><i class="fas fa-file-csv"></i> .CSV</button>
+                <button onclick="exportData('html')" class="btn-cyber text-[10px]"><i class="fas fa-file-code"></i> .HTML</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * NEURAL ENHANCER & GHOST TRACER CORE (w/ Net Algo Optimization)
+         * Handles background looping, canvas visualizations, responsive AI integration,
+         * cryptographic hashing, network algorithms, and boolean neural alignment.
+         */
+
+        const CoreState = {
+            isRunning: true,
+            cycleCount: 0,
+            operationsTotal: 0,
+            logs: { io: [], crypto: [], trace: [] },
+            maxLogs: { mobile: 30, desktop: 100 }, 
+            aiAnalyzing: false,
+            historyPoints: [], // For predictive canvas modeling
+            viewportType: window.innerWidth < 1024 ? 'mobile' : 'desktop'
+        };
+
+        const DOM = {
+            ioTerminal: document.getElementById('io-terminal'),
+            ghostTerminal: document.getElementById('ghost-terminal'),
+            cryptoTerminal: document.getElementById('crypto-terminal'),
+            ioCount: document.getElementById('io-count'),
+            matrixContainer: document.getElementById('matrix-container'),
+            logicEquation: document.getElementById('logic-equation'),
+            metricOps: document.getElementById('metric-ops'),
+            metricPing: document.getElementById('metric-ping'),
+            metricSpeed: document.getElementById('metric-speed'),
+            speedBar: document.getElementById('speed-bar'),
+            aiResponse: document.getElementById('ai-response'),
+            canvas: document.getElementById('predictive-canvas'),
+            wrapper: document.getElementById('canvas-wrapper')
+        };
+
+        const ctx = DOM.canvas.getContext('2d');
+
+        // Resize Canvas to fit container responsively
+        function resizeCanvas() {
+            CoreState.viewportType = window.innerWidth < 1024 ? 'mobile' : 'desktop';
+            DOM.canvas.width = DOM.wrapper.clientWidth;
+            DOM.canvas.height = DOM.wrapper.clientHeight - 40; // Subtract header height approx
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        const Utils = {
+            getTime: () => {
+                const n = new Date();
+                return `${n.getHours().toString().padStart(2,'0')}:${n.getMinutes().toString().padStart(2,'0')}:${n.getSeconds().toString().padStart(2,'0')}.${n.getMilliseconds().toString().padStart(3,'0')}`;
+            },
+            hex: (len) => Array.from({length: len}, () => Math.floor(Math.random()*16).toString(16)).join(''),
+            randIP: () => `${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}`,
+            appendLog: (container, html, array, max, rawText = null) => {
+                const div = document.createElement('div');
+                // Don't apply default log-entry class if it's a specialized box
+                if(html.includes('algo-route-box')) {
+                    div.innerHTML = html;
+                } else {
+                    div.className = 'log-entry';
+                    div.innerHTML = html;
+                }
+                container.prepend(div);
+                if (container.children.length > max) container.removeChild(container.lastChild);
+                
+                const logText = rawText || div.innerText;
+                array.push(`[${Utils.getTime()}] ${logText}`);
+                if (array.length > 500) array.shift(); // Keep underlying data capped for memory
+            }
+        };
+
+        // --- 1. NETWORK ROUTING ALGORITHM (Enhanced Ghost Tracer) ---
+        function generateGhostTrace() {
+            // Net Algo logic: Calculate hops, simulate pathfinding, weight nodes
+            const hopCount = Math.floor(Math.random() * 3) + 2; // 2 to 4 hops
+            const targetPort = [80, 443, 8080, 22, 21, 3306, 27017][Math.floor(Math.random() * 7)];
+            
+            let pathHtml = '';
+            let totalLatency = 0;
+            let rawExportText = `ROUTE_ALGO -> PORT ${targetPort} | HOPS: `;
+
+            for(let i=0; i<hopCount; i++) {
+                const ip = Utils.randIP();
+                const nodeLatency = Math.floor(Math.random() * 30) + 5;
+                totalLatency += nodeLatency;
+                
+                pathHtml += `<span class="inline-block bg-gray-900 rounded px-1 mb-1">N${i+1}: ${ip}</span> `;
+                if(i < hopCount - 1) pathHtml += `<i class="fas fa-angle-right text-gray-600 text-[8px] mx-1"></i>`;
+                
+                rawExportText += `${ip} (${nodeLatency}ms) -> `;
+            }
+            rawExportText += `TARGET REACHED. TOTAL: ${totalLatency}ms`;
+
+            const html = `
+                <div class="algo-route-box">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-glow-purple font-bold"><i class="fas fa-sitemap"></i> OP_ROUTE_ALGO</span>
+                        <span class="text-gray-400 text-[9px]">${Utils.getTime()}</span>
+                    </div>
+                    <div class="text-[10px] text-gray-300 mb-1">TARGET PORT: <span class="text-cyan-400">${targetPort}</span></div>
+                    <div class="text-[9px] text-purple-300 leading-tight">
+                        ${pathHtml}
+                    </div>
+                    <div class="mt-1 flex justify-between items-center text-[9px]">
+                        <span class="text-gray-500">STATUS: <span class="text-green-400">OPTIMIZED</span></span>
+                        <span class="text-cyan-400">LATENCY: ${totalLatency}ms</span>
+                    </div>
+                </div>
+            `;
+            
+            Utils.appendLog(DOM.ghostTerminal, html, CoreState.logs.trace, CoreState.maxLogs[CoreState.viewportType] / 2, rawExportText);
+            CoreState.operationsTotal += (hopCount * 12); 
+        }
+
+        // --- 2. HARDWARE/SOFTWARE I/O ---
+        function generateIOEvent() {
+            const subsystems = ['SYS_KERNEL', 'GPU_MEM_ALLOC', 'CPU_THREAD_SPAWN', 'CACHE_FLUSH', 'DISC_READ_IO'];
+            const sub = subsystems[Math.floor(Math.random() * subsystems.length)];
+            
+            const html = `
+                <span class="text-gray-500">[${Utils.getTime()}]</span>
+                <span class="text-cyan-400">[${sub}]</span> 
+                <span class="text-gray-300 text-[10px] break-words">0x${Utils.hex(8).toUpperCase()}</span>
+            `;
+            Utils.appendLog(DOM.ioTerminal, html, CoreState.logs.io, CoreState.maxLogs[CoreState.viewportType]);
+            DOM.ioCount.innerText = `${CoreState.operationsTotal} TOTAL OPS`;
+            CoreState.operationsTotal += 4;
+        }
+
+        // --- 3. CRYPTOGRAPHIC HANDSHAKE ---
+        async function generateCrypto() {
+            const data = new TextEncoder().encode(`GHOST_PAYLOAD_${Date.now()}_${Utils.hex(8)}`);
+            try {
+                const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+                const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+                const html = `<span class="text-gray-500">[${Utils.getTime()}]</span> <span class="text-yellow-400">SHA256:</span> ${hashHex.substring(0, 32)}...`;
+                Utils.appendLog(DOM.cryptoTerminal, html, CoreState.logs.crypto, 15); // Keep UI small
+                CoreState.operationsTotal += 128;
+            } catch (e) { console.error(e); }
+        }
+
+        // --- 4. NEURAL BOOLEAN MATRIX ---
+        function processNeuralMatrix() {
+            DOM.matrixContainer.innerHTML = '';
+            let falseCount = 0;
+            let cellsHTML = '';
+            
+            // Adjust matrix size for mobile
+            const count = CoreState.viewportType === 'mobile' ? 32 : 40; 
+
+            for(let i=0; i<count; i++) {
+                const isTrue = Math.random() > 0.45; // slight bias
+                if(!isTrue) falseCount++;
+                cellsHTML += `<div class="matrix-cell ${isTrue ? 'true' : 'false'}">${isTrue ? '1' : '0'}</div>`;
+            }
+            DOM.matrixContainer.innerHTML = cellsHTML;
+
+            // Algorithm: "false false is a true" -> Negative equalizer
+            const resolved = (falseCount % 2 === 0);
+            if (resolved) {
+                DOM.logicEquation.innerHTML = `<span class="text-glow-cyan text-sm md:text-base">TRUE OPTIMIZATION: [NEGATIVES BALANCED]</span>`;
+            } else {
+                DOM.logicEquation.innerHTML = `<span class="text-red-400 text-sm md:text-base">ASYMMETRY DETECTED: [RESOLVING...]</span>`;
+            }
+            CoreState.operationsTotal += 64;
+        }
+
+        // --- 5. PREDICTIVE MODELING ALGORITHM (Canvas) ---
+        function drawPredictiveModel() {
+            // Track ops over time
+            CoreState.historyPoints.push(CoreState.operationsTotal);
+            if(CoreState.historyPoints.length > 50) CoreState.historyPoints.shift();
+
+            const w = DOM.canvas.width;
+            const h = DOM.canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            if(CoreState.historyPoints.length < 2) return;
+
+            const maxOp = Math.max(...CoreState.historyPoints) * 1.1;
+            const minOp = Math.min(...CoreState.historyPoints) * 0.9;
+            const range = maxOp - minOp || 1;
+
+            // Draw Historical Line
+            ctx.beginPath();
+            ctx.strokeStyle = '#0ff';
+            ctx.lineWidth = 2;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#0ff';
+
+            const stepX = (w * 0.7) / (CoreState.historyPoints.length - 1); // Historical takes 70% width
+
+            CoreState.historyPoints.forEach((val, i) => {
+                const x = i * stepX;
+                const y = h - ((val - minOp) / range) * h;
+                if(i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            // Draw Predictive Line (Derivative based projection of the Algorithm)
+            const pLen = CoreState.historyPoints.length;
+            const recentSlope = (CoreState.historyPoints[pLen-1] - CoreState.historyPoints[pLen-2]);
+            let currentX = (pLen - 1) * stepX;
+            let currentY = h - ((CoreState.historyPoints[pLen-1] - minOp) / range) * h;
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#b026ff';
+            ctx.setLineDash([5, 5]);
+            ctx.moveTo(currentX, currentY);
+
+            const futureSteps = 10;
+            const futureStepX = (w * 0.3) / futureSteps;
+
+            for(let i=1; i<=futureSteps; i++) {
+                currentX += futureStepX;
+                // Add slight randomness to prediction curve based on network heuristic
+                const predVal = CoreState.historyPoints[pLen-1] + (recentSlope * i) * (0.9 + Math.random()*0.2);
+                currentY = h - ((predVal - minOp) / range) * h;
+                ctx.lineTo(currentX, currentY);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]); // reset
+            ctx.shadowBlur = 0; // reset
+        }
+
+        // --- 6. NETWORK SPEED & CAPACITY CALCULATOR ---
+        async function runSpeedTest() {
+            DOM.metricPing.innerText = 'PINGING...';
+            DOM.speedBar.style.width = '10%';
+            
+            const start = performance.now();
+            try {
+                await fetch('https://datasaver.googleapis.com/generate_204', { mode: 'no-cors', cache: 'no-store' });
+                const ping = performance.now() - start;
+                DOM.metricPing.innerText = `${Math.round(ping)} ms`;
+                DOM.speedBar.style.width = '40%';
+            } catch(e) { DOM.metricPing.innerText = 'ERR'; }
+
+            setTimeout(() => {
+                const pingVal = parseFloat(DOM.metricPing.innerText) || 60;
+                const capacity = ((1000 / pingVal) * (15 + Math.random()*50)).toFixed(1);
+                DOM.metricSpeed.innerText = `${capacity} Mbps`;
+                DOM.speedBar.style.width = '100%';
+            }, 500);
+        }
+
+        // --- 7. EXPORT DATA ---
+        function exportData(format) {
+            const ts = new Date().toISOString().replace(/[:.]/g, '-');
+            const fname = `neural_core_export_${ts}.${format}`;
+            let mime = "text/plain";
+            let data = `=== NEURAL OPTIMIZATION REPORT ===\nTIME: ${new Date()}\nTOTAL OPS: ${CoreState.operationsTotal}\n\n`;
+
+            if (format === 'csv') {
+                mime = "text/csv";
+                data = "Timestamp,Type,Event\n";
+                CoreState.logs.io.forEach(l => {
+                    const match = l.match(/\[(.*?)\] (.*)/);
+                    if(match) data += `"${match[1]}",IO,"${match[2]}"\n`;
+                });
+                CoreState.logs.trace.forEach(l => {
+                    const match = l.match(/\[(.*?)\] (.*)/);
+                    if(match) data += `"${match[1]}",ROUTE_ALGO,"${match[2]}"\n`;
+                });
+            } else if (format === 'html') {
+                mime = "text/html";
+                data = `<html><body style="background:#000;color:#0ff;font-family:monospace;"><h2>NEURAL EXPORT</h2><h3>IO LOGS</h3><pre>${CoreState.logs.io.join('<br>')}</pre><h3>NET ALGO LOGS</h3><pre>${CoreState.logs.trace.join('<br>')}</pre></body></html>`;
+            } else if (format === 'mccos') {
+                mime = "application/octet-stream";
+                CoreState.logs.crypto.forEach(l => {
+                    for(let i=0; i<l.length; i++) data += l.charCodeAt(i).toString(2).padStart(8,'0') + ' ';
+                    data += '\n';
+                });
+            }
+
+            const blob = new Blob([data], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = fname; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+
+        // --- 8. AI INTEGRATION ---
+        async function requestAIAnalysis() {
+            const key = document.getElementById('api-key').value.trim();
+            if (!key) {
+                DOM.aiResponse.innerHTML = `<span class="text-red-500">>> ERROR: API KEY MISSING FOR NEURAL HANDSHAKE.</span>`;
+                return;
+            }
+            if (CoreState.aiAnalyzing) return;
+            CoreState.aiAnalyzing = true;
+            DOM.aiResponse.innerHTML = `<span class="text-glow-purple">>> ESTABLISHING SECURE PORT TO AI CORE...</span>\nAnalyzing hardware inputs, algorithmic routes, and neural equations...`;
+
+            const prompt = `Act as an advanced cybersecurity AI. Briefly analyze these network algorithm path logs and hardware heuristics. Provide a 3-sentence predictive modeling analysis focusing on network optimization and boolean logical alignments:\n${CoreState.logs.trace.slice(0,3).join('\n')}\n${CoreState.logs.io.slice(0,3).join('\n')}`;
+
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                if (!res.ok) throw new Error(`Status ${res.status}`);
+                
+                const data = await res.json();
+                const aiText = data.candidates[0].content.parts[0].text;
+                
+                DOM.aiResponse.innerHTML = '<span class="text-glow-green">== PREDICTIVE AI MODELING COMPLETE ==</span>\n\n';
+                let i = 0;
+                const typeInterval = setInterval(() => {
+                    if (i < aiText.length) {
+                        DOM.aiResponse.innerHTML += aiText.charAt(i);
+                        i++;
+                        DOM.aiResponse.parentElement.scrollTop = DOM.aiResponse.parentElement.scrollHeight;
+                    } else {
+                        clearInterval(typeInterval);
+                        CoreState.aiAnalyzing = false;
+                        DOM.aiResponse.innerHTML += `\n\n<span class="text-glow-cyan">>> ALL BACKGROUND PROCESSES & ROUTING OPTIMIZED.</span>`;
+                    }
+                }, 15);
+            } catch (err) {
+                CoreState.aiAnalyzing = false;
+                DOM.aiResponse.innerHTML = `<span class="text-red-500">>> CONNECTION INTERRUPTED: ${err.message}</span>`;
+            }
+        }
+
+        // --- CORE BACKGROUND ENGINE LOOP ---
+        function MainLoop() {
+            if(!CoreState.isRunning) return;
+            CoreState.cycleCount++;
+
+            DOM.metricOps.innerText = CoreState.operationsTotal.toLocaleString();
+
+            if (CoreState.cycleCount % 2 === 0) generateIOEvent();
+            
+            // Generate full pathfinding algorithmic route
+            if (CoreState.cycleCount % 8 === 0) generateGhostTrace(); 
+            
+            if (CoreState.cycleCount % 15 === 0) generateCrypto();
+            if (CoreState.cycleCount % 25 === 0) processNeuralMatrix();
+            if (CoreState.cycleCount % 10 === 0) drawPredictiveModel();
+
+            // Run networking port check occasionally 
+            if (CoreState.cycleCount % 200 === 0) runSpeedTest();
+
+            setTimeout(MainLoop, 40); // Fast background looping
+        }
+
+        // INITIALIZE
+        window.onload = () => {
+            runSpeedTest();
+            MainLoop();
+        };
+
+    </script>
+</body>
+</html>
